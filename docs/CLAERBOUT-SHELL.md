@@ -762,5 +762,4 @@ prompted.
   file, so the Dock icon's menu lists them. Test: the shell's
   `test/recent.mjs`. The shell also reads `CLAERBOUT_QUIET=1`: a test
   run's windows are drawn clear and take no focus, for a run on a Mac
-  someone is working at. The deploy's `CLAERBOUT_TAG` moves to v0.2.23
-  once the tag is published.
+  someone is working at. The deploy's `CLAERBOUT_TAG` is v0.2.23.
