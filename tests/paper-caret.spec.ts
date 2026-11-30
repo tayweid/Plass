@@ -263,10 +263,12 @@ test('a press in the margin beside a narrow table goes in its row, never in the 
   });
   const row = (i: number) => box(page, '.ProseMirror table tr', i);
 
+  // At the sheet's very edge: the table's pill is in the margin beside it
+  // once the caret is in the table (6 to 40 px in, at a 0.5 in margin).
   const header = await row(0);
-  await pressAndType(page, sheet.x + 20, header.y + header.height / 2, '<');
+  await pressAndType(page, sheet.x + 3, header.y + header.height / 2, '<');
   const last = await row(2);
-  await pressAndType(page, sheet.x + 20, last.y + last.height / 2, '[');
+  await pressAndType(page, sheet.x + 3, last.y + last.height / 2, '[');
   const middle = await row(1);
   await pressAndType(page, sheet.right - 20, middle.y + middle.height / 2, ']');
   await expect.poll(cells).toEqual([

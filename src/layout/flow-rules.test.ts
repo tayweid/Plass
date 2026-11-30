@@ -742,7 +742,7 @@ function content(): FlowItem {
   // paragraph boxes around it paint their inset, margin and cap slack, the
   // quote the rest — negative below where paragraph spacing is the larger,
   // as Typst's explicit spacing wins over it there (line height 1.8).
-  for (const lineHeight of [1.3, 1.5, 1.8, 3]) {
+  for (const lineHeight of [1, 1.3, 1.5, 1.8, 3]) {
     for (const parIndent of [false, true]) {
       const s = { ...DEFAULT_SETTINGS, lineHeight, parIndent };
       const inset = pageBottomInsetEm(s, 'paragraph');
@@ -767,7 +767,7 @@ function content(): FlowItem {
   // equation or another quote, both spacings are explicit and Typst keeps
   // the larger: the quote's padding after one, and what a heading or an
   // equation after a quote adds, make the pair's gap exactly that.
-  for (const lineHeight of [1.3, 1.5, 1.8]) {
+  for (const lineHeight of [1, 1.3, 1.5, 1.8]) {
     for (const parIndent of [false, true]) {
       const s = { ...DEFAULT_SETTINGS, lineHeight, parIndent };
       const par = parSpacingEm(s);

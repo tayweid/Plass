@@ -34,6 +34,7 @@ const INK = { top: 1.1, bottom: 7.15, clear: 0.5 };
  *  figure (its image missing, which still draws its box) and a captioned
  *  table. */
 const PAPER = [
+  '#set page(margin: 1in)',
   '#set heading(numbering: "1.")',
   '#align(center, text(size: 1.55em, weight: 700)[Sorting by Neighbourhood])',
   '= Introduction', para(5), para(6), para(4),

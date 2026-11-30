@@ -20,6 +20,13 @@ async function demo(page: Page) {
   await page.goto('/?new=1');
   await page.waitForFunction(() => Boolean((window as unknown as Hooks).view && (window as unknown as Hooks).__loadDemo));
   await page.evaluate(() => (window as unknown as Hooks).__loadDemo());
+  // The demo at 1 in margins, where one of its paragraphs runs over a page
+  // break (at the default margins every page ends between blocks).
+  await page.evaluate(() => {
+    const { view } = window as unknown as Hooks;
+    const settings = { ...view.state.doc.attrs.settings, marginTop: 1, marginRight: 1, marginBottom: 1, marginLeft: 1 };
+    view.dispatch(view.state.tr.setDocAttribute('settings', settings));
+  });
   // Until Typst's ink replaces a formula's KaTeX preview the formulas are
   // their preview's size, and the demo's first page breaks elsewhere: on a
   // busy machine the ink lands after the layout has gone quiet once.

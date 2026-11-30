@@ -76,10 +76,10 @@ export const DEFAULT_SETTINGS: DocSettings = {
   pageWidthIn: 8.5,
   pageHeightIn: 11,
   landscape: false,
-  marginTop: 1,
-  marginRight: 1,
-  marginBottom: 1,
-  marginLeft: 1,
+  marginTop: 0.75,
+  marginRight: 0.5,
+  marginBottom: 0.75,
+  marginLeft: 0.5,
   hyphenate: true,
   parIndent: false,
   numberEquations: true,
@@ -537,7 +537,7 @@ export function toggleSettingsPanel(view: EditorView, anchor: HTMLElement) {
     );
   }
   row('Paragraphs', select([['block', 'Block (spaced)'], ['indent', 'Indented (classic)']] as Array<[string, string]>, s.parIndent ? 'indent' : 'block', (v) => patch({ parIndent: v === 'indent' })));
-  row('Line spacing', select([1.3, 1.4, 1.5, 1.65, 1.8].map((n) => [n, String(n)] as [number, string]), s.lineHeight, (v) => patch({ lineHeight: +v })));
+  row('Line spacing', select([1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8].map((n) => [n, String(n)] as [number, string]), s.lineHeight, (v) => patch({ lineHeight: +v })));
   row('Citations', select(CITATION_STYLES as Array<[string, string]>, s.citationStyle, (v) => patch({ citationStyle: v as CitationStyle })));
   const sizeCluster = document.createElement('span');
   sizeCluster.className = 'settings-margins';
@@ -602,7 +602,7 @@ export function toggleSettingsPanel(view: EditorView, anchor: HTMLElement) {
       input.max = '3';
       input.value = String(s[key]);
       input.addEventListener('change', () => {
-        const v = Math.min(3, Math.max(0.2, parseFloat(input.value) || 1));
+        const v = Math.min(3, Math.max(0.2, parseFloat(input.value) || (DEFAULT_SETTINGS[key] as number)));
         input.value = String(v);
         patch({ [key]: v } as Partial<DocSettings>);
       });

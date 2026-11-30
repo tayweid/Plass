@@ -48,7 +48,7 @@ function firstDiff(a: string, b: string): string {
 {
   const src = docToTyp(demoDoc())
     .replace('paper: "us-letter"', 'paper: "a4"')
-    .replace('margin: 1in', 'margin: 0.75in')
+    .replace(/margin: \([^)]*\)/, 'margin: 0.75in')
     .replace('size: 12.5pt', 'size: 11pt');
   const { doc } = typToDoc(src);
   const s = doc.attrs.settings;
