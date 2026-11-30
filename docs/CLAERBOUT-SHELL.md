@@ -745,3 +745,22 @@ prompted.
   deploy's `CLAERBOUT_TAG` moves to v0.2.15, which also brings 0.2.14's
   Make <Name> the Default Editor… (no item here: plass.json has no
   `defaultFor`).
+- ~~Nothing to open from the menu bar's own list once every window is
+  closed.~~ DONE 2026-11-29, shell 0.2.23 (Taylor: "an open, open recent,
+  and new doc button ... in the mac topbar that shows up whether a window
+  is open or not"). The shell's File menu is New Document (⌘N, New Window
+  until now), Open… (⌘O) and Open Recent, and all three work with no
+  window open. Open Recent is the shell's own list of the last ten files
+  a window has held (its preferences; the page's recent papers are in
+  IndexedDB, which nothing can read with no page), with Clear Menu; here
+  a file joins it when the page reports it (`reportDocument`), so one
+  opened from the Open tile or first saved is listed as a Finder open is.
+  A pick opens as a Finder open does: a new window, `?open=`, the drop,
+  and a file another window already shows fronts that window. The page
+  changed nothing; its ⌘O handler is the browser tab's (in the app the
+  menu takes the key, as before). The built app also tells macOS of each
+  file, so the Dock icon's menu lists them. Test: the shell's
+  `test/recent.mjs`. The shell also reads `CLAERBOUT_QUIET=1`: a test
+  run's windows are drawn clear and take no focus, for a run on a Mac
+  someone is working at. The deploy's `CLAERBOUT_TAG` moves to v0.2.23
+  once the tag is published.
