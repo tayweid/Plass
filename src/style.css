@@ -4232,8 +4232,8 @@ body {
 }
 
 /* The caret beside a table where no line can hold one (gap-caret.ts): a
-   text caret standing in the room above (below) the table, at its left
-   edge, blinking as the native one does. Out of the editable DOM and out
+   text caret standing beside the table, left of its first row (right of
+   its last), blinking as the native one does. Out of the editable DOM and out
    of flow: paint only. */
 .gap-caret {
   position: absolute;

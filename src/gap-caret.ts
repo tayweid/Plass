@@ -10,8 +10,9 @@
 // grid and a table). That place is now a caret of its own, the GapCaret:
 // reached with the arrow keys from the table's edge (↑ / ← from its first
 // line, ↓ / → from its last) or a click in the room above or below the
-// table, drawn as a short blinking line at the table's corner. Typing or
-// Enter there makes the paragraph; the arrows leave it again.
+// table, drawn as a short blinking line beside the table, level with its
+// first (last) row. Typing or Enter there makes the paragraph; the arrows
+// leave it again.
 //
 // It is ProseMirror's gap cursor (prosemirror-gapcursor), cut down to
 // this one place, and drawn outside the editable DOM: a widget inside a
@@ -413,11 +414,17 @@ export function gapCaretPlugin(): Plugin {
         // (paper-scale.ts), the host inside the scaled stack.
         const hostBox = host.getBoundingClientRect();
         const scale = host.offsetWidth ? hostBox.width / host.offsetWidth : 1;
+        // Beside the table, in line with it (Taylor, 2026-11-29: above the
+        // table it read as a line of its own, so ⌫ taking the line before
+        // it away looked like a bug): left of its first row for the place
+        // before it, right of its last row for the place after.
         const r = dom.getBoundingClientRect();
+        const rows = dom.querySelectorAll('tr');
+        const row = (isTable(after) ? rows[0] : rows[rows.length - 1])?.getBoundingClientRect() ?? r;
         const lineH = parseFloat(getComputedStyle(dom).lineHeight) || 20;
         const height = Math.min(lineH, 22);
-        const left = (r.left - hostBox.left) / scale;
-        const top = isTable(after) ? (r.top - hostBox.top) / scale - height - 3 : (r.bottom - hostBox.top) / scale + 3;
+        const left = ((isTable(after) ? r.left : r.right) - hostBox.left) / scale + (isTable(after) ? -4 : 3);
+        const top = ((row.top + row.bottom) / 2 - hostBox.top) / scale - height / 2;
         mark.style.left = `${left}px`;
         mark.style.top = `${top}px`;
         mark.style.height = `${height}px`;

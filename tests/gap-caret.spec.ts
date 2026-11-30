@@ -73,13 +73,15 @@ test('a table opening a grid cell: ↑ reaches the place above it, typing makes 
   await caretAt(page, 'A1');
   await page.keyboard.press('ArrowUp');
   expect(await caret(page)).toEqual({ kind: 'gapcaret', text: null, in: 'grid_cell' });
-  // Drawn above the table, at its left edge.
+  // Drawn beside the table, just left of it, level with its first row.
   const mark = page.locator('.gap-caret');
   await expect(mark).toBeVisible();
   const box = (await mark.boundingBox())!;
   const table = (await page.locator('.ProseMirror .ts-grid table').boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(table.y);
-  expect(Math.abs(box.x - table.x)).toBeLessThan(2);
+  const first = (await page.locator('.ProseMirror .ts-grid table tr').first().boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(table.x);
+  expect(table.x - box.x).toBeLessThan(6);
+  expect(Math.abs(box.y + box.height / 2 - (first.y + first.height / 2))).toBeLessThan(1);
 
   await page.keyboard.type('Above the table.');
   expect(await firstCell(page)).toEqual(['p:Above the table.', 'table']);
