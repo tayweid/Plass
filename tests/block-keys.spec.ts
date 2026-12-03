@@ -235,7 +235,7 @@ test.describe('the block keyboard', () => {
     const table = page.locator('.ProseMirror table').nth(nested + 1);
     await expect(table).toHaveClass(/ProseMirror-selectednode/);
     await expect(page.locator('.ProseMirror .ts-grid-cell-active')).toHaveCount(1);
-    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(8);
+    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(9);
     await page.keyboard.press('Escape');
     expect((await where(page)).json).toEqual(before.json);
   });

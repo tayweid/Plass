@@ -150,6 +150,15 @@ Nothing here may move a line break, a block height or a page start.
   through edits, forgotten when the selection moves. The pill stays: the
   contexts (`blockContext`, `gridContext`, `tableContext`) accept the
   block's NodeSelection, and the grid keeps its washes.
+- **Selecting a block to copy it** (2026-11-30, `tests/block-select.spec.ts`):
+  the pill's first tile, Select table / Select grid, is Escape's selection
+  (pressed while the block is selected; pressed again, back to the cell;
+  Tab on a selected block goes past it to the next tile). **⌘A** in a cell
+  selects the innermost block, again the table or grid round it, then the
+  document. A text selection that crosses a block's edge takes the whole
+  block (`src/block-span.ts`): Shift with an arrow from the line beside
+  it, or a drag from the text into it; the library's selection normalizer
+  is kept off such a selection (`tableEditingKeepingSpans`).
 - **Escape / Enter** on a selected block: back to that cell. **⌫ /
   Delete**: deletes the block (undoable). **Tab**: the pill's first
   tile; ↑ ↓ Home End rove, → / Enter / Space open; **Shift-Tab / Escape**

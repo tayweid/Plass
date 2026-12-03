@@ -71,9 +71,9 @@ const pill = (page: Page) => page.locator('.block-pill');
 const tile = (page: Page, id: string) => page.locator(`.block-pill [data-tile="${id}"]`);
 /** A tile of the actions pill under the pill. */
 const action = (page: Page, id: string) => page.locator(`.bc-actions [data-tile="${id}"]`);
-/** Rows added below the caret's, one click each: twelve make the sheet's
+/** Rows added below the caret's, one click each: sixteen make the sheet's
  *  first table taller than the pill and the actions pill under it. */
-const addRows = async (page: Page, n = 12) => {
+const addRows = async (page: Page, n = 16) => {
   for (let i = 0; i < n; i++) await tile(page, 'addrow').click();
 };
 const tableAt = (page: Page, index: number) => page.evaluate((i) => {
@@ -120,10 +120,10 @@ test.describe('the block pill', () => {
     await openSheet(page);
     await caretIn(page, { table: 0, row: 2, col: 1 });
     await expect(page.getByRole('toolbar', { name: 'Table controls' })).toBeVisible();
-    // Add row below (and its Row above) · Add column right (and its Column
+    // Select table │ Add row below (and its Row above) · Add column right (and its Column
     // left) · Align · Cell │ Table settings, and under them Delete row ·
     // Delete column · Merge.
-    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(7);
+    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(8);
     await expect(page.getByRole('toolbar', { name: 'Table row and column actions' }).locator('.tb-btn')).toHaveCount(3);
     const geometry = () => page.evaluate(() => {
       const r = (e: Element) => e.getBoundingClientRect();
@@ -167,7 +167,7 @@ test.describe('the block pill', () => {
     await expect(page.getByRole('toolbar', { name: 'Grid controls' })).toBeVisible();
     // Add row below (and above) · Add column right (and left) · Align ·
     // Image │ Grid layout (docs/BLOCK-CHROME.md).
-    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(7);
+    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(8);
     await expect(page.getByRole('toolbar', { name: 'Grid row and column actions' })).toBeVisible();
     await expect(pill(page)).not.toHaveClass(/is-hug/);
     // Out of the block: gone.
@@ -379,7 +379,7 @@ test.describe('the block pill', () => {
     await openSheet(page);
     const nested = await page.evaluate(() => [...document.querySelectorAll('.ProseMirror table')].findIndex((t) => t.closest('.ts-grid')));
     await caretIn(page, { table: nested + 1, row: 2, col: 1 });
-    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(8);
+    await expect(page.locator('.block-pill .tb-btn')).toHaveCount(9);
     await expect(tile(page, 'gridparent')).toBeVisible();
     const gi = await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .ts-grid')].findIndex((g) => g.querySelector('table')));
     const rowsBefore = (await gridAt(page, gi)).rows.length;
@@ -523,6 +523,8 @@ test.describe('the block pill', () => {
     await page.keyboard.press('ArrowUp');
     await expect(tile(page, 'table')).toBeFocused();
     await page.keyboard.press('Home');
+    await expect(tile(page, 'select')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(tile(page, 'addrow')).toBeFocused();
     // → opens a tile's panel with the focus in it; Escape gives it back.
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');

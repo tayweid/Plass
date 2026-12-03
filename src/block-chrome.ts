@@ -45,7 +45,7 @@ import { placeFlyout } from './flyout';
 import { notify } from './notify';
 import { onPaperScale, paperScale, spreadOn } from './paper-scale';
 import { pickAndInsertFigure } from './figures';
-import { cellSelectionFor, restoreCell, setPillFocuser } from './block-keys';
+import { blockIsSelected, cellSelectionFor, restoreCell, selectBlock, setPillFocuser } from './block-keys';
 import { normalizeTableColumns, tableInsetPt } from './table-geometry';
 import {
   alignSelectedTableCells,
@@ -473,6 +473,9 @@ class BlockChrome {
     // Adding is one click: the tile adds below (right); its flyout,
     // shown on hover, above (left). Delete and merge are the actions pill's.
     const grid = layout === 'grid';
+    // The handle: the whole block selected (Escape's selection), to copy,
+    // cut or delete; pressed again, back to the cell.
+    const select: TileSpec = { id: 'select', glyph: icon('selectblock'), caption: grid ? 'Select grid' : 'Select table', kbd: 'esc', action: () => this.act(() => this.run(selectBlock)) };
     const row = (where: 'above' | 'below') => () => this.act(grid ? () => this.atCell(() => insertGridRowAt(this.view, where)) : () => this.run(insertTableRow(where)));
     const col = (where: 'left' | 'right') => () => this.act(grid ? () => this.atCell(() => insertGridColumnAt(this.view, where)) : () => this.run(insertTableColumn(where)));
     const addRow: TileSpec = {
@@ -485,6 +488,8 @@ class BlockChrome {
     };
     if (grid) {
       return [
+        select,
+        '|',
         addRow,
         addCol,
         { id: 'align', glyph: icon('alignleft'), caption: 'Align · Left', flyout: 'align', popup: 'dialog' },
@@ -494,6 +499,8 @@ class BlockChrome {
       ];
     }
     const table: Array<TileSpec | '|'> = [
+      select,
+      '|',
       addRow,
       addCol,
       { id: 'align', glyph: icon('alignleft'), caption: 'Align · Left', flyout: 'align', popup: 'dialog' },
@@ -629,6 +636,8 @@ class BlockChrome {
     const state = this.cellState();
     const inTable = isInTable(state);
     const place = gridCaretPlace(state);
+    const select = this.tiles.get('select');
+    if (select) setAttr(select, 'aria-pressed', String(blockIsSelected(this.view.state)));
     const align = this.tiles.get('align');
     if (align) {
       const value = ctx.kind === 'grid' ? gridCellAttr(state, 'align') : selectedCellsAttr(state, 'align');
@@ -1120,7 +1129,8 @@ class BlockChrome {
       this.measure();
     }
     if (this.track.hidden) return false;
-    const tiles = [...this.tiles.values()].filter((t) => !t.disabled);
+    // Past the Select tile: the block is selected already.
+    const tiles = [...this.tiles.values()].filter((t) => !t.disabled && t.dataset.tile !== 'select');
     if (!tiles.length) return false;
     for (const t of this.tiles.values()) t.tabIndex = -1;
     tiles[0].tabIndex = 0;
@@ -2240,6 +2250,8 @@ class BlockChrome {
   /** The collapsed pill's ⋯: every tile as a row. */
   private moreMenu(builder: Builder): Builder {
     const ctx = this.ctx!;
+    this.item(builder, ctx.kind === 'grid' ? 'Select grid' : 'Select table', () => this.run(selectBlock), { text: () => (blockIsSelected(this.view.state) ? 'Back to the cell' : ctx.kind === 'grid' ? 'Select grid' : 'Select table'), kbd: 'esc' });
+    this.divider(builder);
     if (ctx.kind === 'grid') {
       this.item(builder, 'Rows', () => this.reopen('gridrows', 'more'), { submenu: true });
       this.item(builder, 'Columns', () => this.reopen('gridcols', 'more'), { submenu: true });

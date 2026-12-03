@@ -4,7 +4,6 @@ import './style.css';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { closeHistory, history } from 'prosemirror-history';
-import { tableEditing } from 'prosemirror-tables';
 import { Node as PMNode } from 'prosemirror-model';
 import { schema } from './schema';
 import { isNativeShell, onShellReload, onShellSave, onShellZoom, reportDocument, resizeWindow, rewoundText, takeLaunchFile, unsavedReporter } from './claerbout';
@@ -33,6 +32,7 @@ import { BibliographyView, citationsPlugin } from './citations';
 import { TypstInlineView } from './inline-raw';
 import { GridCellView, gridPlugin } from './grid-editor';
 import { blockKeys } from './block-keys';
+import { blockSpan, tableEditingKeepingSpans } from './block-span';
 import { EditorCommentView, commentShape, editorCommentKeymap, editorCommentPaste, migrateNoteJSON } from './editor-comments';
 import { refAutocomplete } from './ref-autocomplete';
 import { PAGE_GAP, applySettings, formatPageNumber, getSettings, pageSize, runningPageFormat, runningText, type DocSettings } from './settings';
@@ -167,6 +167,8 @@ function makeState(doc: PMNode, onStats: (s: TypesetStats) => void): EditorState
       // Before the editing keymap too: ⌘⏎ in a table or grid cell adds a
       // row (the page break cannot live there); Escape selects the block.
       ...blockKeys(),
+      // A selection crossing a table's or grid's edge takes the block.
+      blockSpan(),
       buildKeymap(),
       baseKeys,
       history(),
@@ -193,7 +195,9 @@ function makeState(doc: PMNode, onStats: (s: TypesetStats) => void): EditorState
       structuredTablePlugin(),
       // Escape selects a table as a block (block-keys.ts), outlined, with
       // its pill: the library's default turns that into a cell selection.
-      tableEditing({ allowTableNodeSelection: true }),
+      // Its normalizer is kept off a selection crossing a block's edge
+      // (block-span.ts).
+      tableEditingKeepingSpans(),
       // The pill beside the table or grid the caret is in: a view only.
       blockChromePlugin(),
     ],

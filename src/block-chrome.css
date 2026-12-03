@@ -116,7 +116,8 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-:is(.block-pill, .bc-actions) .tb-btn[aria-expanded='true'] {
+:is(.block-pill, .bc-actions) .tb-btn[aria-expanded='true'],
+.block-pill .tb-btn[aria-pressed='true'] {
   color: #fff;
   background: rgba(255, 255, 255, 0.14);
 }

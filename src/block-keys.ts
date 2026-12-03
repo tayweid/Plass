@@ -5,6 +5,9 @@
 //                           NodeSelection, outlined); the cell it left is
 //                           remembered here.
 //   Escape / Enter          on a selected block: back to that cell.
+//   ⌘A                      in a cell: the innermost table or grid, as
+//                           Escape selects it; on a selected block: the
+//                           table or grid round it, else the document.
 //   ⌫ / Delete              on a selected block: deletes it (PM's default).
 //   Tab                     on a selected block: the pill's first tile.
 //   ⌘⏎ / ⇧⌘⏎                in a table or grid cell: a row below / above,
@@ -143,6 +146,34 @@ export const selectBlock: Command = (state, dispatch) => {
   return true;
 };
 
+/** ⌘A in a cell: the innermost table or grid, as Escape selects it. On a
+ *  selected block: the table or grid that holds it (a table in a grid's
+ *  cell), keeping the remembered cell. False where there is none: the
+ *  editing keymap's ⌘A selects the document. */
+export const selectOutward: Command = (state, dispatch) => {
+  const selected = selectedBlock(state);
+  let block: { pos: number; node: PMNode } | null = null;
+  if (selected) {
+    const $pos = state.doc.resolve(selected.from);
+    for (let depth = $pos.depth; depth > 0 && !block; depth--) {
+      if (isBlock($pos.node(depth))) block = { pos: $pos.before(depth), node: $pos.node(depth) };
+    }
+  } else {
+    block = innermostBlock(state);
+    // A selection that runs out of the block is not in it.
+    if (block && state.selection.to > block.pos + block.node.nodeSize) block = null;
+  }
+  if (!block) return false;
+  if (dispatch) {
+    const saved = (selected && memoryKey.getState(state)?.saved) || state.selection;
+    dispatch(state.tr.setSelection(NodeSelection.create(state.doc, block.pos)).setMeta(memoryKey, { block: block.pos, saved }));
+  }
+  return true;
+};
+
+/** Whether a table or grid is selected as a block (the pill's Select tile). */
+export const blockIsSelected = (state: EditorState): boolean => !!selectedBlock(state);
+
 /** Escape or Enter on a selected block: the caret back in the cell it left. */
 export const returnToCell: Command = (state, dispatch) => {
   const target = cellSelectionFor(state);
@@ -207,6 +238,7 @@ export function blockKeys(): Plugin[] {
     keymap({
       Escape: selectBlock,
       Enter: returnToCell,
+      'Mod-a': selectOutward,
       Tab: tabToPill,
       'Shift-Tab': stayOnBlock,
       'Mod-Enter': addRow('below'),

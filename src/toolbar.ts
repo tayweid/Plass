@@ -99,6 +99,7 @@ const ICONS: Record<string, string> = {
   // cell as a 2 x 2 grid with one cell filled (not a square in a square,
   // which reads as a stop button); vertical alignment as a box against a
   // line; a bin.
+  selectblock: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.6"/><rect x="8" y="8" width="8" height="8" rx="1" fill="currentColor" fill-opacity=".45" stroke="none"/>',
   rows: '<rect x="3" y="4.5" width="18" height="6.5" rx="1.5"/><line x1="12" y1="14.5" x2="12" y2="20.5"/><line x1="9" y1="17.5" x2="15" y2="17.5"/>',
   cols: '<rect x="4.5" y="3" width="6.5" height="18" rx="1.5"/><line x1="14.5" y1="12" x2="20.5" y2="12"/><line x1="17.5" y1="9" x2="17.5" y2="15"/>',
   rowsabove: '<rect x="3" y="13" width="18" height="6.5" rx="1.5"/><line x1="12" y1="3.5" x2="12" y2="9.5"/><line x1="9" y1="6.5" x2="15" y2="6.5"/>',
