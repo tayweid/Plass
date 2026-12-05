@@ -1246,6 +1246,7 @@ class TypesetView {
             ? el.querySelector('.fn-body')
             : el;
       if (!(target instanceof HTMLElement)) continue;
+      if (b.kind === 'footnote') this.noteOffset(target);
       const measure = this.blockMeasure(target, b.kind === 'body' || b.kind === 'heading');
       if (!(measure > 60)) continue;
       const atomWidth = makeAtomWidth(this.view, settings, b.pos);
@@ -1972,6 +1973,44 @@ class TypesetView {
    * epoch and an unchanged parent (re-wrapping into e.g. a blockquote moves
    * the element). The settled pass reads fresh and repopulates the entry.
    */
+  /**
+   * A footnote entry is the page's, not its marker's container's: Typst
+   * sets it at the page's foot at the full text width wherever the marker
+   * sits. The body is absolutely positioned, so a positioned box round the
+   * marker (a grid cell, a list item, a solution block) is what its
+   * `left`, `right` and `top` resolve against, and the entry came out as
+   * wide as that box, broken at its width, reserved at that height, and as
+   * far below the page's foot as the box is below the editor's top. This
+   * puts such a body back on the editor's box (left edge and width, before
+   * anything measures it) and returns how far down the editor its
+   * containing block starts, which the placement takes off its `top`.
+   */
+  private noteOffset(body: HTMLElement): number {
+    const root = this.view.dom;
+    const host = body.offsetParent;
+    if (!(host instanceof HTMLElement) || host === root || !root.contains(host)) {
+      if (body.style.width) {
+        body.style.left = '';
+        body.style.right = '';
+        body.style.width = '';
+      }
+      return 0;
+    }
+    return atPaperSize(() => {
+      // Padding boxes: what an absolute box's offsets are measured from.
+      const r = root.getBoundingClientRect();
+      const h = host.getBoundingClientRect();
+      const left = `${(r.left + root.clientLeft - h.left - host.clientLeft).toFixed(3)}px`;
+      const width = `${(r.width - 2 * root.clientLeft).toFixed(3)}px`;
+      if (body.style.left !== left || body.style.width !== width) {
+        body.style.left = left;
+        body.style.right = 'auto';
+        body.style.width = width;
+      }
+      return h.top + host.clientTop - r.top - root.clientTop;
+    });
+  }
+
   private blockMeasure(target: HTMLElement, padded: boolean, fresh = false): number {
     const cached = this.blockMeasureCache.get(target);
     if (
@@ -2714,6 +2753,7 @@ class TypesetView {
         const wrap = this.view.nodeDOM(fnPos);
         const body = wrap instanceof HTMLElement ? wrap.querySelector('.fn-body') : null;
         if (!(body instanceof HTMLElement)) return;
+        this.noteOffset(body);
         const bMeasure = this.blockMeasure(body, false, true);
         if (!(bMeasure > 60)) return;
         layoutInto(
@@ -3235,6 +3275,7 @@ class TypesetView {
       if (node.type.name !== 'footnote') return true;
       const dom = view.nodeDOM(pos);
       const body = dom instanceof HTMLElement ? dom.querySelector<HTMLElement>('.fn-body') : null;
+      if (body) this.noteOffset(body);
       const lineHeight = body ? parseFloat(getComputedStyle(body).lineHeight) : NaN;
       const boxH = body ? body.getBoundingClientRect().height : 0;
       fnList.push({
@@ -4049,7 +4090,7 @@ class TypesetView {
     // Frames, as the paginator reserved them (footnoteFrameInsetsEm): the
     // painted box is offset so its cap top lands on the frame top.
     const fnInsets = footnoteFrameInsetsEm(s);
-    const groups = new Map<number, Array<{ el: HTMLElement; height: number }>>();
+    const groups = new Map<number, Array<{ el: HTMLElement; dy: number; height: number }>>();
     view.state.doc.descendants((node, pos) => {
       if (node.type.name !== 'footnote') return true;
       const dom = view.nodeDOM(pos);
@@ -4062,7 +4103,8 @@ class TypesetView {
         let list = groups.get(page);
         if (!list) groups.set(page, (list = []));
         // Fractional, as the paginator measured it (`runFallbackPass`).
-        list.push({ el: body, height: Math.max(0, body.getBoundingClientRect().height - fnInsets.leading * F) });
+        const dy = this.noteOffset(body);
+        list.push({ el: body, dy, height: Math.max(0, body.getBoundingClientRect().height - fnInsets.leading * F) });
       }
       return false;
     });
@@ -4084,10 +4126,15 @@ class TypesetView {
         footnoteSeparatorPx(s),
       );
       list.forEach((f, i) => {
-        const y = entryTops[i] - fnInsets.top * F - pmOffset;
+        // The editor's coordinate, then the body's own containing block's
+        // (`noteOffset`): the spread reads the first (`markSpreadGaps`).
+        const rootY = entryTops[i] - fnInsets.top * F - pmOffset;
+        const y = rootY - f.dy;
         // Hysteresis: sub-pixel re-measurements must not nudge the body.
         const prev = parseFloat(f.el.style.top);
         if (!(Math.abs(prev - y) < 0.75)) f.el.style.top = `${y.toFixed(1)}px`;
+        if (f.dy) f.el.style.setProperty('--fn-root-top', `${rootY.toFixed(1)}px`);
+        else f.el.style.removeProperty('--fn-root-top');
         f.el.classList.toggle('fn-first', i === 0);
         f.el.style.visibility = 'visible';
       });

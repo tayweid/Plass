@@ -273,7 +273,9 @@ export function markSpreadGaps(root: HTMLElement): void {
   // (its top is the editor's); the breaks above it add their padding.
   const editorTop = parseFloat(getComputedStyle(root.parentElement ?? root).getPropertyValue('--editor-top')) || 0;
   for (const body of root.querySelectorAll<HTMLElement>('.fn-body')) {
-    const k = sheetAt((parseFloat(body.style.top) || 0) + editorTop);
+    // A body inside a positioned box (a grid cell) has its top from that
+    // box; the placement leaves the editor's beside it.
+    const k = sheetAt((parseFloat(body.style.getPropertyValue('--fn-root-top') || body.style.top) || 0) + editorTop);
     let above = 0;
     for (let j = 0; j < k; j++) above += longest - pages[j].height;
     body.style.setProperty('--spread-extra-above', `${above.toFixed(2)}px`);
