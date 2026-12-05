@@ -4,23 +4,41 @@
 // table's style keeps its own (a `plain` table has none, so its borders
 // are all the lines it has).
 //
-// One weight, the light rule's (0.05em, table-rules.ts): Typst's
-// `table.cell(stroke: (top: 0.05em, …))`, the sides drawn and no others,
-// so the sides a cell leaves out keep the table's stroke. Typst draws a
-// cell's stroke on an edge it shares even when the neighbour names none,
-// and where both name one the right (lower) cell's wins; with one weight
-// that never shows. A `grid` table strokes every edge at 1pt, which wins
-// on the edges whose priority cell is its own, so borders mean nothing
-// there: the exporter writes none for a grid table, the page draws none,
-// and the cell panel says why (the attribute is kept, for a style change
-// back). Paint only, as every rule: nothing in the layout moves.
+// Two weights (Taylor, 2026-12-05), the row rules' (table-rules.ts): light
+// (0.05em) and heavy (0.08em), a side at a time, so a schedule's Parts are
+// set apart by heavier lines than the weeks inside them. A cell's `border`
+// names the sides drawn and its `borderHeavy` which of those are heavy.
+// Typst's `table.cell(stroke: (top: 0.05em, right: 0.08em, …))`, the sides
+// drawn and no others, so the sides a cell leaves out keep the table's
+// stroke.
+//
+// A shared edge. Typst draws a cell's stroke on an edge it shares even
+// when the neighbour names none, and where both name one the right (lower)
+// cell's wins. The rule here is that the heavier line wins, whichever cell
+// names it: the page gets that for nothing (each cell's line is centred on
+// the boundary, so the heavy one covers the light), and the exporter gets
+// it by leaving a light top or left out where the cell across names that
+// edge heavy (`yieldedSides`), so the heavy stroke is the one Typst draws.
+// The cell panel never makes such an edge: setting an edge's weight sets
+// it on every cell that names the edge (table-border-commands.ts).
+//
+// A `grid` table strokes every edge at 1pt, which wins on the edges whose
+// priority cell is its own, so borders mean nothing there: the exporter
+// writes none for a grid table, the page draws none, and the cell panel
+// says why (the attributes are kept, for a style change back). Paint only,
+// as every rule: nothing in the layout moves.
+
+import type { Node as PMNode } from 'prosemirror-model';
+import type { TableMap } from 'prosemirror-tables';
 
 export type BorderSide = 'top' | 'right' | 'bottom' | 'left';
 
 export const BORDER_SIDES: readonly BorderSide[] = ['top', 'right', 'bottom', 'left'];
 
-/** The stroke of a border, the light rule's weight. */
-export const CELL_BORDER_STROKE = '0.05em';
+export type BorderWeight = 'light' | 'heavy';
+
+/** The stroke of a border: the light and the heavy rule's weights. */
+export const BORDER_STROKE: Record<BorderWeight, string> = { light: '0.05em', heavy: '0.08em' };
 
 /** The sides a cell's `border` attribute names: '' none, 'all' every
  *  side, else sides in any order joined by spaces or `+`. Null when a
@@ -54,35 +72,92 @@ export function normalizeBorder(value: unknown): string {
 /** The Markdown word for a border value: `all`, or sides joined by `+`. */
 export const borderMd = (value: string) => value.split(' ').join('+');
 
-/** The `stroke:` argument a bordered cell exports, in `color`. */
-export function borderStrokeArg(value: string, color: string = ''): string {
-  const sides = borderSides(value);
-  if (!sides?.size) return '';
-  const stroke = coloredStroke(CELL_BORDER_STROKE, color);
-  if (sides.size === 4) return `stroke: ${stroke}`;
-  return `stroke: (${BORDER_SIDES.filter((s) => sides.has(s)).map((s) => `${s}: ${stroke}`).join(', ')})`;
+/** The weight of each side a cell draws: the sides `border` names, and
+ *  the sides `heavy` names (drawn whether or not `border` repeats them). */
+export function borderWeights(border: string, heavy: string = ''): Map<BorderSide, BorderWeight> {
+  const drawn = borderSides(border) ?? new Set<BorderSide>();
+  const heavySides = borderSides(heavy) ?? new Set<BorderSide>();
+  const out = new Map<BorderSide, BorderWeight>();
+  for (const side of BORDER_SIDES) {
+    if (heavySides.has(side)) out.set(side, 'heavy');
+    else if (drawn.has(side)) out.set(side, 'light');
+  }
+  return out;
 }
 
-/** The border value and colour a `stroke:` argument's expression denotes,
- *  if the exporter could have written it (one colour for every side);
- *  null for any other stroke. */
-export function borderFromStroke(expr: string): { border: string; color: LineColor } | null {
+/** The `stroke:` argument a bordered cell exports, in `color`; the sides
+ *  `heavy` names at the heavy weight. */
+export function borderStrokeArg(value: string, color: string = '', heavy: string = ''): string {
+  const weights = borderWeights(value, heavy);
+  if (!weights.size) return '';
+  const stroke = (weight: BorderWeight) => coloredStroke(BORDER_STROKE[weight], color);
+  const first = weights.get('top');
+  if (weights.size === 4 && first && [...weights.values()].every((w) => w === first)) return `stroke: ${stroke(first)}`;
+  return `stroke: (${BORDER_SIDES.filter((s) => weights.has(s)).map((s) => `${s}: ${stroke(weights.get(s)!)}`).join(', ')})`;
+}
+
+const weightOfStroke = (stroke: string): BorderWeight | null =>
+  stroke === BORDER_STROKE.light ? 'light' : stroke === BORDER_STROKE.heavy ? 'heavy' : null;
+
+/** The border value, its heavy sides and its colour a `stroke:`
+ *  argument's expression denotes, if the exporter could have written it
+ *  (one colour for every side); null for any other stroke. */
+export function borderFromStroke(expr: string): { border: string; heavy: string; color: LineColor } | null {
   const e = expr.trim();
   const whole = parseColoredStroke(e);
-  if (whole) return whole.weight === CELL_BORDER_STROKE ? { border: 'all', color: whole.color } : null;
+  if (whole) {
+    const weight = weightOfStroke(whole.weight);
+    return weight ? { border: 'all', heavy: weight === 'heavy' ? 'all' : '', color: whole.color } : null;
+  }
   const m = /^\(([\s\S]*)\)$/.exec(e);
   if (!m) return null;
   const sides = new Set<BorderSide>();
+  const heavy = new Set<BorderSide>();
   let color: LineColor | null = null;
   for (const part of splitTop(m[1])) {
     const kv = /^\s*(top|right|bottom|left)\s*:([\s\S]+)$/.exec(part);
     const stroke = kv ? parseColoredStroke(kv[2]) : null;
-    if (!kv || !stroke || stroke.weight !== CELL_BORDER_STROKE) return null;
+    const weight = stroke ? weightOfStroke(stroke.weight) : null;
+    if (!kv || !stroke || !weight) return null;
     if (color !== null && stroke.color !== color) return null;
     color = stroke.color;
     sides.add(kv[1] as BorderSide);
+    if (weight === 'heavy') heavy.add(kv[1] as BorderSide);
   }
-  return sides.size ? { border: borderValue(sides), color: color ?? '' } : null;
+  return sides.size ? { border: borderValue(sides), heavy: borderValue(heavy), color: color ?? '' } : null;
+}
+
+/** The light tops and lefts the exporter leaves out, by cell offset (as
+ *  `map` numbers them): a side whose cells across all name the edge, one
+ *  of them heavy. Typst would draw this cell's light stroke over theirs
+ *  (the lower, the right cell wins); left out, theirs are drawn, and the
+ *  heavier line wins as it does on the page. Where a cell across names
+ *  nothing (a merged cell facing several), the light side is kept: left
+ *  out, that stretch would lose its line. */
+export function yieldedSides(table: PMNode, map: TableMap): Map<number, Set<BorderSide>> {
+  const weightsAt = new Map<number, Map<BorderSide, BorderWeight>>();
+  const weightsOf = (offset: number) => {
+    let w = weightsAt.get(offset);
+    if (!w) {
+      const attrs = table.nodeAt(offset)?.attrs ?? {};
+      w = borderWeights(String(attrs.border || ''), String(attrs.borderHeavy || ''));
+      weightsAt.set(offset, w);
+    }
+    return w;
+  };
+  const out = new Map<number, Set<BorderSide>>();
+  for (const offset of new Set(map.map)) {
+    const box = map.findCell(offset);
+    const mine = weightsOf(offset);
+    const check = (side: 'top' | 'left', facing: 'bottom' | 'right', across: number[]) => {
+      if (mine.get(side) !== 'light' || !across.length) return;
+      const theirs = across.map((o) => weightsOf(o).get(facing));
+      if (theirs.every(Boolean) && theirs.includes('heavy')) out.set(offset, (out.get(offset) ?? new Set()).add(side));
+    };
+    if (box.top > 0) check('top', 'bottom', Array.from({ length: box.right - box.left }, (_, i) => map.map[(box.top - 1) * map.width + box.left + i]));
+    if (box.left > 0) check('left', 'right', Array.from({ length: box.bottom - box.top }, (_, i) => map.map[(box.top + i) * map.width + box.left - 1]));
+  }
+  return out;
 }
 
 /** A dictionary's entries, split at its top-level commas. */

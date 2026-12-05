@@ -2953,11 +2953,14 @@ body {
    outside the box). Every cell carries the four sides as variables, a
    transparent nothing unless named, and every rule above that sets a
    cell's box-shadow ends with them, so a row rule, the booktabs header
-   rule or the editing ghost lines keep the borders. A grid table draws
-   none: its 1pt strokes win in Typst. */
+   rule or the editing ghost lines keep the borders. A side the cell names
+   heavy is the heavy rule's 0.08em, centred the same way, so across a
+   shared edge it covers a neighbour's light line: the heavier wins, as in
+   the print. A grid table draws none: its 1pt strokes win in Typst. */
 .ProseMirror table :is(td, th),
 .ProseMirror .ts-table-hdr {
   --cb-w: 0.025em;
+  --cb-wh: 0.04em;
   --cb-t: 0 0 transparent;
   --cb-r: 0 0 transparent;
   --cb-b: 0 0 transparent;
@@ -2967,7 +2970,7 @@ body {
 
 /* :where keeps this under the row rules' and the header rule's
    specificity: those set the cell's shadow with the borders in it. */
-.ProseMirror table:not(.ts-table-grid) :where(td, th, .ts-table-hdr)[data-border] {
+.ProseMirror table:not(.ts-table-grid) :where(td, th, .ts-table-hdr):is([data-border], [data-border-heavy]) {
   box-shadow: var(--cell-borders);
 }
 
@@ -2985,6 +2988,23 @@ body {
 
 .ProseMirror table:not(.ts-table-grid) :is(td, th, .ts-table-hdr):is([data-border~='left'], [data-border='all']) {
   --cb-l: calc(-1 * var(--cb-w)) 0 0 var(--cb-ink), inset var(--cb-w) 0 0 var(--cb-ink);
+}
+
+/* Heavy sides, after the light ones so they win at equal specificity. */
+.ProseMirror table:not(.ts-table-grid) :is(td, th, .ts-table-hdr):is([data-border-heavy~='top'], [data-border-heavy='all']) {
+  --cb-t: 0 calc(-1 * var(--cb-wh)) 0 var(--cb-ink), inset 0 var(--cb-wh) 0 var(--cb-ink);
+}
+
+.ProseMirror table:not(.ts-table-grid) :is(td, th, .ts-table-hdr):is([data-border-heavy~='right'], [data-border-heavy='all']) {
+  --cb-r: var(--cb-wh) 0 0 var(--cb-ink), inset calc(-1 * var(--cb-wh)) 0 0 var(--cb-ink);
+}
+
+.ProseMirror table:not(.ts-table-grid) :is(td, th, .ts-table-hdr):is([data-border-heavy~='bottom'], [data-border-heavy='all']) {
+  --cb-b: 0 var(--cb-wh) 0 var(--cb-ink), inset 0 calc(-1 * var(--cb-wh)) 0 var(--cb-ink);
+}
+
+.ProseMirror table:not(.ts-table-grid) :is(td, th, .ts-table-hdr):is([data-border-heavy~='left'], [data-border-heavy='all']) {
+  --cb-l: calc(-1 * var(--cb-wh)) 0 0 var(--cb-ink), inset var(--cb-wh) 0 0 var(--cb-ink);
 }
 
 /* Row rule presets (table-rules.ts): the rule under a row, replacing the

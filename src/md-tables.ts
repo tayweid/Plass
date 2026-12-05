@@ -10,6 +10,7 @@
 //        columns="auto 1fr 2fr" font-size=0.85em decimal="2" rules="1:light 3:none"
 //        fills="r0:gray-dark r3c1:yellow" valign="r1c2:middle" spans="r2c0:2x1"
 //        aligns="r2c1:center" borders="r2-3c2-3:all r0c1:bottom+left"
+//        heavy-borders="r2-3c3:right"
 //        line-color=gray border-colors="r2c2:red"}
 //   | Name | Score | Note |
 //   ...
@@ -33,7 +34,7 @@ import { schema } from './schema';
 import { normalizeInsetPt, normalizeTableColumns } from './table-geometry';
 import { CELL_FILL_TYPST } from './table-fills';
 import { ROW_RULE_STROKE } from './table-rules';
-import { LINE_COLORS, borderMd, borderSides, borderValue, normalizeBorder, normalizeLineColor } from './table-borders';
+import { LINE_COLORS, borderMd, borderSides, borderValue, borderWeights, normalizeBorder, normalizeLineColor } from './table-borders';
 import { TABLE_DENSITY_INSET_PT } from './table-density';
 
 /** A pandoc attribute block, `{#id .class key=value}`, in pandoc's own
@@ -67,7 +68,7 @@ const VALIGNS = ['top', 'middle', 'bottom'];
 const ALIGNS = ['left', 'center', 'right', 'decimal'];
 
 /** The attribute keys, in the order the writer emits them. */
-const KEYS = ['caption', 'style', 'line-color', 'density', 'inset', 'columns', 'font-size', 'decimal', 'rules', 'fills', 'borders', 'border-colors', 'valign', 'spans', 'aligns'];
+const KEYS = ['caption', 'style', 'line-color', 'density', 'inset', 'columns', 'font-size', 'decimal', 'rules', 'fills', 'borders', 'heavy-borders', 'border-colors', 'valign', 'spans', 'aligns'];
 
 /** A font size the reader accepts: a positive em length, as the `.typ`
  *  reader accepts `text(size: …em, table(…))`. */
@@ -270,8 +271,13 @@ export function tableDivAttrs(table: PMNode, warnTo: Warn = noWarn): DivAttrs | 
 
   // Borders and their colours (table-borders.ts): each rectangle of plain
   // cells with one value is said once, as a range (`r2-3c2-3:all`).
-  const borders = rectangles(grid, (cell) => borderMd(normalizeBorder(cell.node.attrs.border)));
+  // `borders` says every side drawn and `heavy-borders` which of them are
+  // heavy, so a file read without the second keeps its lines, all light.
+  const heavyOf = (cell: GridCell) => normalizeBorder(cell.node.attrs.borderHeavy);
+  const borders = rectangles(grid, (cell) => borderMd(borderValue(borderWeights(normalizeBorder(cell.node.attrs.border), heavyOf(cell)).keys())));
   if (borders.length) put('borders', borders.join(' '));
+  const heavyBorders = rectangles(grid, (cell) => borderMd(heavyOf(cell)));
+  if (heavyBorders.length) put('heavy-borders', heavyBorders.join(' '));
   const borderColors = rectangles(grid, (cell) => normalizeLineColor(cell.node.attrs.borderColor));
   if (borderColors.length) put('border-colors', borderColors.join(' '));
 
@@ -871,6 +877,15 @@ export function applyTableDivAttrs(table: PMNode, attrs: DivAttrs, warnTo: Warn 
     const sides = borderSides(v);
     return sides?.size ? borderValue(sides) : null;
   });
+  // The heavy sides, positioned as `borders` is; a side named here alone
+  // is drawn all the same.
+  ranged('heavy-borders', 'borderHeavy', (v) => {
+    const sides = borderSides(v);
+    return sides?.size ? borderValue(sides) : null;
+  });
+  for (const [k, attrs] of own) {
+    if (attrs.borderHeavy) own.set(k, { ...attrs, border: borderValue(borderWeights(String(attrs.border ?? ''), String(attrs.borderHeavy)).keys()) });
+  }
   ranged('border-colors', 'borderColor', (v) => ((LINE_COLORS as string[]).includes(v) ? v : null));
   for (const entry of entries('aligns')) {
     const e = located('aligns', entry, (v) => v === 'default' || ALIGNS.includes(v));

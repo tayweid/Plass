@@ -286,6 +286,15 @@ const tables = tableNodes({
         if (value) attrs['data-border'] = value;
       },
     },
+    // The border sides drawn heavy (table-borders.ts), written as
+    // `border` is: '' none of them.
+    borderHeavy: {
+      default: '',
+      getFromDOM: (dom) => normalizeBorder((dom as HTMLElement).getAttribute('data-border-heavy') ?? ''),
+      setDOMAttr: (value, attrs) => {
+        if (value) attrs['data-border-heavy'] = value;
+      },
+    },
     // The borders' colour preset (table-borders.ts): '' the table's.
     borderColor: {
       default: '',

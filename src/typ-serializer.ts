@@ -16,7 +16,7 @@ import { RAW_FONT, codeBlockMetricsEm, effectiveFont, parityMetrics } from './fo
 import { TABLE_DENSITY_INSET_PT, type TableDensity } from './table-density';
 import { rowRuleArg, type RowRule } from './table-rules';
 import { CELL_FILL_TYPST, type CellFill } from './table-fills';
-import { borderSides, borderStrokeArg, borderValue, coloredStroke } from './table-borders';
+import { borderSides, borderStrokeArg, borderValue, coloredStroke, yieldedSides } from './table-borders';
 import type { CitationStyle } from './citation-styles';
 import { fenceLang, rawBlockTyp } from './code-language';
 import { commentToTyp } from './editor-comments-format';
@@ -1106,6 +1106,7 @@ function blockToTyp(node: PMNode, indent = ''): string {
       // through source does not change the document or mark it dirty. If any
       // cell leaves an axis unset, the column must leave that axis unset too.
       const tableMap = TableMap.get(node);
+      const yieldedByCell = yieldedSides(node, tableMap);
       const colValues: Array<Set<string | null>> = Array.from({ length: columns }, () => new Set());
       const colVerticals: Array<Set<string | null>> = Array.from({ length: columns }, () => new Set());
       node.forEach((row, rowOffset) => {
@@ -1153,15 +1154,19 @@ function blockToTyp(node: PMNode, indent = ''): string {
           const fillArg = fill ? `fill: ${CELL_FILL_TYPST[fill]}` : '';
           // Borders: never on a grid table, whose 1pt strokes would win
           // (table-borders.ts).
-          const border = style === 'grid' ? '' : ((cell.attrs.border as string) || '');
-          const borderColor = (cell.attrs.borderColor as string) || lineColor;
-          const strokeArg = borderStrokeArg(border, borderColor);
-          /** A decimal half's border: the cell's, less the inner side. */
-          const halfStroke = (drop: 'left' | 'right') => {
-            const sides = borderSides(border) ?? new Set();
-            sides.delete(drop);
-            return borderStrokeArg(borderValue(sides), borderColor);
+          // A light top or left yields to a heavy line across the edge.
+          const yielded = yieldedByCell.get(rowOffset + cellOffset + 1);
+          const less = (value: string, drop: Iterable<string>) => {
+            const sides = borderSides(value) ?? new Set();
+            for (const side of drop) sides.delete(side as 'left');
+            return borderValue(sides);
           };
+          const border = style === 'grid' ? '' : less((cell.attrs.border as string) || '', yielded ?? []);
+          const borderHeavy = style === 'grid' ? '' : ((cell.attrs.borderHeavy as string) || '');
+          const borderColor = (cell.attrs.borderColor as string) || lineColor;
+          const strokeArg = borderStrokeArg(border, borderColor, borderHeavy);
+          /** A decimal half's border: the cell's, less the inner side. */
+          const halfStroke = (drop: 'left' | 'right') => borderStrokeArg(less(border, [drop]), borderColor, less(borderHeavy, [drop]));
 
           const inDecimal = decimalCols.includes(col) && colspan === 1;
           if (inDecimal) {

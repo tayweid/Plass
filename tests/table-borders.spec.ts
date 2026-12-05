@@ -274,3 +274,90 @@ test('line colours: a red border from the cell panel, gray lines from Table sett
   expect(gray.dark).toBeLessThan(235);
   expect(gray.dark).toBeGreaterThan(60);
 });
+
+// Two weights (Taylor, 2026-12-05): a side drawn heavy, the heavy rule's
+// weight, so a schedule's Parts are set apart from the weeks inside them.
+
+const heavy = (page: Page) =>
+  page.evaluate(() => {
+    const out: Record<string, string> = {};
+    window.view.state.doc.descendants((node) => {
+      if (node.type.name === 'table_cell' || node.type.name === 'table_header') {
+        if (node.attrs.borderHeavy) out[node.textContent] = node.attrs.borderHeavy as string;
+        return false;
+      }
+      return true;
+    });
+    return out;
+  });
+
+/** The widest line the cell holding `text` draws, in px (its box-shadow's
+ *  largest offset). */
+const widestLine = (page: Page, text: string) =>
+  cell(page, text).evaluate((el) => {
+    const shadow = getComputedStyle(el).boxShadow.replace(/rgba?\([^)]*\)/g, '');
+    return Math.max(0, ...[...shadow.matchAll(/-?[\d.]+(?=px)/g)].map((m) => Math.abs(parseFloat(m[0]))));
+  });
+
+test('the Weight row: the Border tiles draw heavy, redraw an edge at the other weight, and turn it off at their own', async ({ page }) => {
+  await openMd(page, PLAIN);
+  await cell(page, 'a1').click();
+  await selectCells(page, 'a1', 'b2');
+  const panel = await openCellPanel(page);
+  const tile = (name: string) => panel.getByRole('button', { name: `${name} border`, exact: true });
+  const weight = (name: string) => panel.getByRole('radio', { name: `${name} border weight` });
+  await expect(weight('Light')).toHaveAttribute('aria-checked', 'true');
+
+  await tile('All').click();
+  await weight('Heavy').click();
+  await expect(weight('Heavy')).toHaveAttribute('aria-checked', 'true');
+  // Choosing a weight draws nothing by itself.
+  expect(await heavy(page)).toEqual({});
+
+  await tile('Right').click();
+  expect(await borders(page)).toEqual({ a1: 'all', b1: 'all', a2: 'all', b2: 'all' });
+  expect(await heavy(page)).toEqual({ b1: 'right', b2: 'right' });
+  await expect(tile('Right')).toHaveAttribute('aria-pressed', 'true');
+
+  // The light pen on a heavy edge redraws it light; again turns it off.
+  await weight('Light').click();
+  await tile('Right').click();
+  expect(await heavy(page)).toEqual({});
+  expect(await borders(page)).toEqual({ a1: 'all', b1: 'all', a2: 'all', b2: 'all' });
+  await tile('Right').click();
+  expect(await borders(page)).toEqual({ a1: 'all', b1: 'top bottom left', a2: 'all', b2: 'top bottom left' });
+
+  // All at the heavy weight: every edge, on both the cells that name it.
+  await weight('Heavy').click();
+  await tile('All').click();
+  expect(await borders(page)).toEqual({ a1: 'all', b1: 'all', a2: 'all', b2: 'all' });
+  expect(await heavy(page)).toEqual({ a1: 'all', b1: 'all', a2: 'all', b2: 'all' });
+});
+
+test('heavy borders from Markdown are drawn wider than light ones, and move nothing', async ({ page }) => {
+  await openMd(page, PLAIN.replace('style=plain', 'style=plain borders="r1-3c0-2:all" heavy-borders="r1-3c1:right"'));
+  expect(await heavy(page)).toEqual({ b1: 'right', b2: 'right', b3: 'right' });
+  const light = await widestLine(page, 'a1');
+  const wide = await widestLine(page, 'b1');
+  expect(light).toBeGreaterThan(0);
+  expect(wide / light).toBeCloseTo(0.08 / 0.05, 1);
+
+  const boxes = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.ProseMirror > *, .ProseMirror td, .ProseMirror th')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.top, r.height, r.left, r.width].map((v) => Math.round(v * 64) / 64);
+      }),
+    );
+  const before = await boxes();
+  await page.evaluate(() => {
+    const { state } = window.view;
+    const tr = state.tr;
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === 'table_cell') tr.setNodeMarkup(pos, undefined, { ...node.attrs, borderHeavy: 'all' });
+    });
+    window.view.dispatch(tr);
+  });
+  await settleLocal(page);
+  expect(await boxes()).toEqual(before);
+});

@@ -336,7 +336,7 @@ test.describe('the block pill', () => {
     const cell = page.getByRole('dialog', { name: 'Cell fill, rules and borders' });
     await expect(cell.getByRole('radio', { name: 'None', exact: true }).first()).toHaveAttribute('aria-checked', 'true');
     await cell.getByRole('radio', { name: 'Yellow' }).click();
-    await cell.getByRole('radio', { name: 'Heavy' }).click();
+    await cell.getByRole('radio', { name: 'Heavy', exact: true }).click();
     const t = await tableAt(page, 0);
     expect(t.rows[2][2].fill).toBe('yellow');
     expect(t.rules[2]).toBe('heavy');

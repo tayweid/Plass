@@ -85,6 +85,7 @@ import {
   unwrapGrid,
 } from './grid-editor';
 import { canonicalShares, displayColumnShares, parseColumnShares, sameSplit, splitPresets } from './grid-split';
+import type { BorderWeight } from './table-borders';
 import type { RowRule } from './table-rules';
 
 // ---------------------------------------------------------------------------
@@ -269,6 +270,8 @@ class BlockChrome {
   private readonly position: HTMLElement;
   private readonly hint: HTMLElement;
   private ctx: BlockContext | null = null;
+  /** The weight the cell panel's Border tiles draw at (its Weight row). */
+  private borderWeight: BorderWeight = 'light';
   private layout: Layout | null = null;
   private mode: Mode = 'full';
   private hug = false;
@@ -1609,7 +1612,7 @@ class BlockChrome {
       button.innerHTML = `<svg viewBox="0 0 18 16" aria-hidden="true">${faint}${glyphs[action]}</svg>`;
       this.caption(builder, button, name);
       button.addEventListener('mousedown', (e) => e.preventDefault());
-      button.addEventListener('click', () => this.run(setCellBorders(action)));
+      button.addEventListener('click', () => this.run(setCellBorders(action, this.borderWeight)));
       builder.syncs.push(() => {
         setAttr(button, 'aria-pressed', String(checkedOf(action) === true));
         const disabled = !setCellBorders(action)(state());
@@ -1624,6 +1627,33 @@ class BlockChrome {
         return '';
       }
     });
+    // The weight the Border tiles draw at (table-borders.ts): the light
+    // rule's or the heavy rule's. A pen, as a spreadsheet's line style:
+    // choosing one changes nothing until a tile is clicked, and a tile
+    // clicked on an edge drawn at the other weight redraws it.
+    const weights = this.section(builder, 'Weight', 'Weight the border tiles draw');
+    weights.classList.add('bc-rules');
+    for (const [value, name, line] of [['light', 'Light', '<i style="height:1px"></i>'], ['heavy', 'Heavy', '<i style="height:2.4px"></i>']] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ruletile';
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-label', `${name} border weight`);
+      button.dataset.value = value;
+      button.innerHTML = line;
+      this.caption(builder, button, name);
+      button.addEventListener('mousedown', (e) => e.preventDefault());
+      button.addEventListener('click', () => {
+        this.borderWeight = value;
+        this.flyout?.sync();
+      });
+      builder.syncs.push(() => {
+        setAttr(button, 'aria-checked', String(this.borderWeight === value));
+        const disabled = !setCellBorders('all')(state());
+        if (button.disabled !== disabled) button.disabled = disabled;
+      });
+      weights.append(button);
+    }
     // The selected cells' border colour: the table's line colour (the
     // slashed swatch), or red, blue or gray of their own.
     const colors = this.section(builder, 'Color', 'Border colour of the selected cells');

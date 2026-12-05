@@ -579,6 +579,31 @@ console.log('borders');
   check('a word that is not a side warns', has('"r0c0:diagonal" is not understood') && has('"r0c0" is not understood'), warnings.join('; '));
 }
 
+console.log('heavy borders');
+{
+  // A schedule: every cell boxed, a heavier line between the Parts.
+  const b = (text: string, attrs: Record<string, unknown> = {}) => td([text, attrs]);
+  const t = table([
+    tr([b('w1', { border: 'all' }), b('w2', { border: 'all', borderHeavy: 'right' }), b('w3', { border: 'all' })]),
+    tr([b('a', { border: 'all' }), b('b', { border: 'all', borderHeavy: 'right' }), b('c', { border: 'all', borderHeavy: 'all' })]),
+  ], { style: 'plain' });
+  const r = trip(t);
+  check('borders stays one range; the heavy sides are said beside it', kv(r.attrs).borders === 'r0-1c0-2:all' && kv(r.attrs)['heavy-borders'] === 'r0-1c1:right r1c2:all', show(r.attrs));
+  check('heavy sides read back', same(r.back.toJSON(), t.toJSON()), show(r.back.toJSON()));
+  check('no warnings either way', !r.writeWarnings.length && !r.readWarnings.length, [...r.writeWarnings, ...r.readWarnings].join('; '));
+  check('a table with no heavy side writes no heavy-borders', !('heavy-borders' in kv(trip(table([tr([b('x', { border: 'all' })])], { style: 'plain' })).attrs)));
+
+  const base = table([tr([td('1'), td('2')]), tr([td('3'), td('4')])], { style: 'plain' });
+  const warnings: string[] = [];
+  const got = applyTableDivAttrs(base, { id: '', classes: ['table'], keyvals: [
+    ['borders', 'r0:bottom'],
+    ['heavy-borders', 'r0c1:right+bottom r1c0:top r3c0:all r1c1:thick'],
+  ] }, (w) => warnings.push(w));
+  const attrs = (r: number, c: number) => [got.child(r).child(c).attrs.border, got.child(r).child(c).attrs.borderHeavy].join('|');
+  check('a heavy side named alone is drawn; one already drawn turns heavy', attrs(0, 0) === 'bottom|' && attrs(0, 1) === 'right bottom|right bottom' && attrs(1, 0) === 'top|top', show(got.toJSON()));
+  check('a bad heavy entry warns', warnings.some((w) => w.includes('"r3c0:all" is outside the table')) && warnings.some((w) => w.includes('"r1c1:thick" is not understood')), warnings.join('; '));
+}
+
 console.log('line colours');
 {
   const b = (text: string, attrs: Record<string, unknown> = {}) => td([text, attrs]);

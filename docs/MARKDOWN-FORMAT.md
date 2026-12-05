@@ -349,6 +349,7 @@ attributes on a `.table` div around the table:
 | `rules` | the rule under row N: `light`, `heavy`, `none` | `rules="0:heavy 3:none"` |
 | `fills` | `gray`, `gray-dark`, `yellow` or `blue`, for a row `rN` or a cell `rNcM` | `fills="r0:gray r2c1:yellow"` |
 | `borders` | lines on a cell's sides: `all`, or sides joined by `+` (`top`, `right`, `bottom`, `left`), for a cell `rNcM`, a row `rN`, or a block of cells `rA-BcC-D`. Light rules; not drawn in a `grid` table, which boxes every cell already | `borders="r2-3c2-3:all r0c1:bottom+left"` |
+| `heavy-borders` | which of a cell's sides are drawn heavy, the heavy rule's weight, written and positioned as `borders` is. Where two cells name one edge at different weights the heavier line is drawn | `heavy-borders="r0-5c3:right"` |
 | `border-colors` | a cell's border colour, over the table's: `red`, `blue` or `gray`, positioned as `borders` is | `border-colors="r2c2:red"` |
 | `valign` | `top`, `middle` or `bottom`, for the whole table or a cell `rNcM` | `valign=middle` |
 | `aligns` | the alignment of one cell, different from its column's: `left`, `center`, `right`, `decimal`, or `default` (no alignment of its own, like `---`) | `aligns="r2c1:center"` |

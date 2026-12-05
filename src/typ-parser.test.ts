@@ -670,6 +670,49 @@ function firstDiff(a: string, b: string): string {
   check('a stroke the exporter never writes keeps the table as a raw island', other.child(0).type.name === 'code_block' && other.child(0).attrs.params === 'typst-raw', other.child(0).type.name);
 }
 
+// --- 19e2b. heavy borders (table-borders.ts) ---
+{
+  const { table, table_row, table_cell, paragraph, doc: docType } = schema.nodes;
+  const cell = (text: string, attrs: Record<string, unknown> = {}) => table_cell.create(attrs, paragraph.create(null, text ? schema.text(text) : undefined));
+  const one = (rows: Array<ReturnType<typeof cell>[]>, attrs: Record<string, unknown> = {}) =>
+    docType.create(null, [table.create({ style: 'plain', ...attrs }, rows.map((r) => table_row.create(null, r)))]);
+  const t = one([
+    [cell('a', { border: 'all', borderHeavy: 'right' }), cell('', { align: 'decimal' })],
+    [cell('c', { border: 'bottom', borderHeavy: 'bottom', borderColor: 'red' }), cell('7.5', { align: 'decimal', border: 'all', borderHeavy: 'right left' })],
+    [cell('b', { border: 'all', borderHeavy: 'all' }), cell('', { align: 'decimal' })],
+  ]);
+  const out = docToTyp(t);
+  check('a heavy side exports at the heavy rule\'s weight', out.includes('stroke: (top: 0.05em, right: 0.08em, bottom: 0.05em, left: 0.05em))[a]') && out.includes('stroke: (bottom: 0.08em + rgb("#c00000")))[c]'), out);
+  check('four heavy sides are one stroke', /stroke: 0\.08em\)\[b\]/.test(out), out);
+  check('a decimal cell\'s halves keep their outer heavy sides', out.includes('stroke: (top: 0.05em, bottom: 0.05em, left: 0.08em))[7]') && out.includes('stroke: (top: 0.05em, right: 0.08em, bottom: 0.05em))[.5]'), out);
+  const back = typToDoc(out).doc;
+  check('heavy sides read back onto the same cells', JSON.stringify(back.toJSON()) === JSON.stringify(t.toJSON()), JSON.stringify(back.firstChild!.toJSON()));
+  check('a heavy-bordered table round-trips byte-identically', docToTyp(back) === out, firstDiff(docToTyp(back), out));
+
+  // A shared edge at two weights: Typst draws the right (lower) cell's
+  // stroke, so a light left or top is left out where the cell across is
+  // heavy, and the heavy line is the one drawn.
+  const shared = docToTyp(one([
+    [cell('p', { border: 'right bottom', borderHeavy: 'right bottom' }), cell('q', { border: 'left bottom' })],
+    [cell('r', { border: 'top right' }), cell('s', { border: 'all', borderHeavy: 'left' })],
+  ]));
+  check('a light left yields to a heavy right across the edge', shared.includes('stroke: (bottom: 0.05em))[q]'), shared);
+  check('a light top yields to a heavy bottom across the edge', shared.includes('stroke: (right: 0.05em))[r]'), shared);
+  check('a heavy left stays over a light right', shared.includes('stroke: (top: 0.05em, right: 0.05em, bottom: 0.05em, left: 0.08em))[s]'), shared);
+  check('the heavy sides are still written', shared.includes('stroke: (right: 0.08em, bottom: 0.08em))[p]'), shared);
+
+  // A merged cell facing a heavy bottom and a cell that names none keeps
+  // its light top: left out, the stretch under the second would lose it.
+  const merged = docToTyp(one([
+    [cell('u', { border: 'bottom', borderHeavy: 'bottom' }), cell('v')],
+    [cell('w', { colspan: 2, border: 'top' })],
+  ]));
+  check('a light side is kept where a cell across names nothing', merged.includes('stroke: (top: 0.05em))[w]'), merged);
+
+  const grid = docToTyp(one([[cell('g', { border: 'all', borderHeavy: 'all' })]], { style: 'grid' }));
+  check('a grid table writes no heavy borders either', !/table\.cell\([^)]*stroke/.test(grid), grid);
+}
+
 // --- 19e3. line colours (table-borders.ts) ---
 {
   const { table, table_row, table_cell, table_header, paragraph, doc: docType } = schema.nodes;

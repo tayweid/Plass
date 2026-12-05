@@ -326,10 +326,13 @@ function fuseDecimalColumns(table: PMNode, logicalDecimals: number[]): PMNode {
           const after = cellIdx >= 0 && cellIdx + 1 < row.childCount ? row.child(cellIdx + 1) : null;
           const joined = (cell.textContent + (after ? after.textContent : '')).trim();
           // The halves' borders, joined (each lost its inner side).
-          const border = borderValue([...(borderSides(String(cell.attrs.border || '')) ?? []), ...(borderSides(String(after?.attrs.border || '')) ?? [])]);
+          const joinedSides = (name: 'border' | 'borderHeavy') =>
+            borderValue([...(borderSides(String(cell.attrs[name] || '')) ?? []), ...(borderSides(String(after?.attrs[name] || '')) ?? [])]);
+          const border = joinedSides('border');
+          const borderHeavy = joinedSides('borderHeavy');
           cells.push(
             cell.type.create(
-              { ...cell.attrs, colspan: 1, align: 'decimal', border },
+              { ...cell.attrs, colspan: 1, align: 'decimal', border, borderHeavy },
               [schema.nodes.paragraph.create(null, joined ? [schema.text(joined)] : [])],
             ),
           );
@@ -898,8 +901,10 @@ interface ParsedCell {
   align: string | null;
   valign: string | null;
   fill: CellFill;
-  /** Border sides (table-borders.ts), '' for none, and their colour. */
+  /** Border sides (table-borders.ts), '' for none, which of them are
+   *  heavy, and their colour. */
   border: string;
+  borderHeavy: string;
   borderColor: string;
 }
 
@@ -1220,7 +1225,7 @@ function parseCellArg(arg: string, header: boolean): ParsedCell | null {
   if (arg.startsWith('[')) {
     const end = matchBracket(arg, 0);
     if (end !== arg.length - 1) return null;
-    return { content: arg.slice(1, end), colspan: 1, rowspan: 1, header, align: null, valign: null, fill: '', border: '', borderColor: '' };
+    return { content: arg.slice(1, end), colspan: 1, rowspan: 1, header, align: null, valign: null, fill: '', border: '', borderHeavy: '', borderColor: '' };
   }
   if (arg.startsWith('table.cell(')) {
     const argsStart = 'table.cell('.length;
@@ -1243,12 +1248,14 @@ function parseCellArg(arg: string, header: boolean): ParsedCell | null {
     }
     // A stroke is a border the exporter writes or the table is not native.
     let border = '';
+    let borderHeavy = '';
     let borderColor = '';
     const strokeArg = splitTopArgs(a).find((part) => /^stroke\s*:/.test(part));
     if (strokeArg) {
       const value = borderFromStroke(strokeArg.slice(strokeArg.indexOf(':') + 1));
       if (!value) return null;
       border = value.border;
+      borderHeavy = value.heavy;
       borderColor = value.color;
     }
     return {
@@ -1260,6 +1267,7 @@ function parseCellArg(arg: string, header: boolean): ParsedCell | null {
       valign: alignment?.valign ?? null,
       fill,
       border,
+      borderHeavy,
       borderColor,
     };
   }
@@ -1458,7 +1466,7 @@ export function parseTable(src: string): PMNode | null {
       const alignment = alignments?.[col % alignments.length];
       rowCells.push(
         type.create({ colspan: c.colspan, rowspan: c.rowspan, align: c.align ?? alignment?.align ?? null,
-          valign: c.valign ?? alignment?.valign ?? null, fill: c.fill || (!rows.length ? firstRowFill : ''), border: c.border, borderColor: c.borderColor }, content),
+          valign: c.valign ?? alignment?.valign ?? null, fill: c.fill || (!rows.length ? firstRowFill : ''), border: c.border, borderHeavy: c.borderHeavy, borderColor: c.borderColor }, content),
       );
       for (let k = col; k < Math.min(columns, col + c.colspan); k++) {
         if (c.rowspan > 1) pending[k] += c.rowspan - 1;
