@@ -10,6 +10,7 @@
 // (decision 7); the CodeMirror half lives in source-editor.ts and loads
 // lazily on the first toggle.
 
+import type { Finder } from './find-bar';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -58,6 +59,8 @@ export interface SourceView {
   persist: () => void;
   /** Focus whichever editor is the truth. */
   focus: () => void;
+  /** The source editor's find and replace while it is open (find-bar.ts). */
+  finder: () => Finder | null;
   /** A press on the sheet outside the source text (paper-caret.ts): the
    *  caret nearest the point, or the selection extended to it. */
   pressAt: (x: number, y: number, extend: boolean) => void;
@@ -484,6 +487,7 @@ export function createSourceView(hooks: SourceViewHooks): SourceView {
     },
     persist: persistSession,
     focus: () => (active ? active.editor.focus() : view.focus()),
+    finder: () => active?.editor.find ?? null,
     pressAt(x, y, extend) {
       active?.editor.pressAt(x, y, extend);
     },

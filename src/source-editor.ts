@@ -13,7 +13,19 @@
 import { Compartment, EditorSelection, EditorState, RangeSetBuilder, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, drawSelection, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { search, searchKeymap } from '@codemirror/search';
+import {
+  SearchQuery,
+  closeSearchPanel,
+  findNext,
+  findPrevious,
+  getSearchQuery,
+  openSearchPanel,
+  replaceAll,
+  replaceNext,
+  search,
+  setSearchQuery,
+} from '@codemirror/search';
+import type { Finder } from './find-bar';
 import {
   HighlightStyle,
   StreamLanguage,
@@ -47,6 +59,8 @@ export interface SourceEditor {
    *  end of the text), or the selection extended to it, and the focus. */
   pressAt(x: number, y: number, extend: boolean): void;
   focus(): void;
+  /** Find and replace in the text, for the app's bar (find-bar.ts). */
+  find: Finder;
   destroy(): void;
 }
 
@@ -373,8 +387,61 @@ const railsHighlight = HighlightStyle.define([
   { tag: tags.string, color: 'var(--ink-soft)' },
 ]);
 
+/** The bar's Finder over CodeMirror's search: a literal query, its
+ *  matches CodeMirror's marks, the match in hand the selection. */
+function sourceFinder(view: EditorView, watch: (changed: (() => void) | null) => void): Finder {
+  let query = '';
+  let matchCase = false;
+  const set = (replace = '') =>
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: query, caseSensitive: matchCase, literal: true, replace })) });
+  return {
+    search(q, mc) {
+      query = q;
+      matchCase = mc;
+      openSearchPanel(view);
+      set();
+      if (!q) return;
+      // From the selection's start, so the match in hand stays in hand
+      // while its query is typed.
+      view.dispatch({ selection: { anchor: view.state.selection.main.from } });
+      findNext(view);
+    },
+    count() {
+      const spec = getSearchQuery(view.state);
+      if (!query || !spec.valid) return { total: 0, current: 0 };
+      const { from, to } = view.state.selection.main;
+      let total = 0;
+      let current = 0;
+      const cursor = spec.getCursor(view.state);
+      for (let m = cursor.next(); !m.done; m = cursor.next()) {
+        total++;
+        if (m.value.from === from && m.value.to === to) current = total;
+      }
+      return { total, current };
+    },
+    step: (dir) => void (dir === 1 ? findNext(view) : findPrevious(view)),
+    replace(text) {
+      set(text);
+      replaceNext(view);
+    },
+    replaceAll(text) {
+      set(text);
+      replaceAll(view);
+    },
+    selectionText: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
+    watch,
+    clear() {
+      query = '';
+      set();
+      closeSearchPanel(view);
+    },
+    focus: () => view.focus(),
+  };
+}
+
 export function mountSourceEditor(host: HTMLElement, opts: SourceEditorOptions): SourceEditor {
   const focus = new Compartment();
+  let findChanged: (() => void) | null = null;
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
@@ -383,9 +450,12 @@ export function mountSourceEditor(host: HTMLElement, opts: SourceEditorOptions):
         opts.preambleEnd ? preambleFolding(opts.preambleEnd) : [],
         history(),
         drawSelection(),
-        search({ top: true }),
+        // CodeMirror's search with no panel of its own: the app's bar
+        // (find-bar.ts) drives it. The matches are marked only while a
+        // panel is open, so an empty one is.
+        search({ createPanel: () => ({ dom: Object.assign(document.createElement('div'), { hidden: true }) }) }),
         markupKeys(opts.format),
-        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+        keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorView.lineWrapping,
         opts.format === '.md'
           ? markdown({ base: markdownLanguage, extensions: plassMarkdown })
@@ -393,6 +463,7 @@ export function mountSourceEditor(host: HTMLElement, opts: SourceEditorOptions):
         syntaxHighlighting(railsHighlight),
         focus.of(opts.focusMode ? focusDim : []),
         EditorView.updateListener.of((update) => {
+          if (update.docChanged || update.selectionSet) findChanged?.();
           if (update.docChanged) {
             opts.onChange();
             if (opts.scroller) typewriter(update.view, opts.scroller);
@@ -440,6 +511,9 @@ export function mountSourceEditor(host: HTMLElement, opts: SourceEditorOptions):
       view.focus();
     },
     focus: () => view.focus(),
+    find: sourceFinder(view, (changed) => {
+      findChanged = changed;
+    }),
     setFocusMode(on) {
       view.dispatch({ effects: focus.reconfigure(on ? focusDim : []) });
     },

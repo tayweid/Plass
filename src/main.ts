@@ -23,6 +23,7 @@ import { structuredTablePlugin } from './table-editor';
 import { blockChromePagesChanged, blockChromePlugin, blockChromeSourceMode } from './block-chrome';
 import { TableView } from './table-view';
 import './editor-comments.css';
+import { findPlugin, mountFindBar } from './find-bar';
 import { equationsPlugin } from './equations';
 import { FigureView, ImageView, figuresPlugin, isPathSrc, migrateEmbeddedFigures, refreshAssets, setFigureFileManager, startAssetWatch } from './figures';
 import { FootnoteView, footnoteGuard, footnoteMarkerClick } from './footnotes';
@@ -187,6 +188,8 @@ function makeState(doc: PMNode, onStats: (s: TypesetStats) => void): EditorState
       breakSpaceInput(),
       listIndent(),
       copyTextWithoutItsBlock(),
+      // Find and replace (find-bar.ts): tells the bar the page updated.
+      findPlugin(),
       gridPlugin(),
       typesetPlugin({ onStats, onPages: renderPages, onEnvironment: (v) => showMessage(describeVerdict(v)) }),
       // Native cell selection, rectangular copy/paste, and structural table
@@ -573,10 +576,14 @@ const sourceView = createSourceView({
     toolbar?.setSourceMode(active);
     blockChromeSourceMode(active);
     scrollRail?.mode(active);
+    findBar.modeChanged();
     updateStatus();
   },
   message: showMessage,
 });
+
+// Find and replace, one bar for the page and the source view.
+const findBar = mountFindBar({ view, scroller: document.getElementById('scroll')!, source: () => sourceView.finder() });
 
 // A press on the paper outside the text (a margin, the blank sheet below
 // the last block, the frame under a short paper) puts the caret in the

@@ -1,0 +1,142 @@
+/* Find and replace (find-bar.ts): a chip of the chrome that floats over
+   the paper, at the panel's top right, in the HUD's frosted glass. */
+#find {
+  position: fixed;
+  top: calc(var(--topbar) + 10px);
+  right: calc(var(--edge-right) + 10px);
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 5px 6px 5px 3px;
+  font: 12px var(--sans);
+  color: var(--bar-ink);
+  background: var(--bar-glass);
+  backdrop-filter: blur(10px);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--bar-hairline), 0 6px 20px rgba(0, 0, 0, 0.16);
+  user-select: none;
+}
+
+#find[hidden],
+#find .find-row[hidden],
+:root.history-inline #find {
+  display: none;
+}
+
+#find .find-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#find .find-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#find .find-field {
+  width: 190px;
+  height: 24px;
+  padding: 0 7px;
+  font: inherit;
+  color: var(--bar-ink);
+  background: #fff;
+  border: 1px solid var(--bar-hairline);
+  border-radius: 6px;
+  outline: none;
+}
+
+#find .find-field:focus {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+#find .find-count {
+  min-width: 62px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--bar-ink-soft);
+}
+
+#find.find-none .find-count {
+  color: #b3261e;
+}
+
+#find .find-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 5px;
+  font: inherit;
+  color: var(--bar-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#find .find-btn:hover {
+  background: var(--bar-press);
+}
+
+#find .find-btn:disabled {
+  color: var(--bar-ink-soft);
+  opacity: 0.6;
+  cursor: default;
+  background: transparent;
+}
+
+#find .find-btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+#find .find-case {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#find .find-toggle {
+  min-width: 18px;
+  padding: 0 2px;
+  color: var(--bar-ink-soft);
+}
+
+#find .find-toggle svg {
+  transition: transform 0.12s;
+}
+
+#find .find-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+#find .find-one,
+#find .find-every {
+  padding: 0 8px;
+}
+
+/* A match on the page: paint only, behind the text. */
+::highlight(plass-find) {
+  background-color: rgba(255, 214, 10, 0.4);
+}
+
+::highlight(plass-find-hand) {
+  background-color: rgba(255, 149, 0, 0.62);
+}
+
+/* The same two in the source view (CodeMirror's own match marks). */
+#source .cm-editor .cm-searchMatch {
+  background-color: rgba(255, 214, 10, 0.4);
+  outline: none;
+}
+
+#source .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+  background-color: rgba(255, 149, 0, 0.62);
+}
