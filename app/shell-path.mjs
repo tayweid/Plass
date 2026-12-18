@@ -1,4 +1,4 @@
-// Where the Claerbout shell is (docs/CLAERBOUT-SHELL.md): the `claerbout`
+// Where the Claerbout shell is (docs/CLAERBOUT-SHELL.md): the `Claerbout`
 // repository, a sibling of the main checkout (or CLAERBOUT_SHELL), until it
 // is published and Plass depends on a tag of it through npm.
 import { execFileSync } from 'node:child_process';
@@ -17,7 +17,7 @@ function checkout() {
     return repo;
   }
 }
-export const shell = path.resolve(process.env.CLAERBOUT_SHELL ?? path.join(checkout(), '..', 'claerbout'));
+export const shell = path.resolve(process.env.CLAERBOUT_SHELL ?? path.join(checkout(), '..', 'Claerbout'));
 export const config = path.join(repo, 'app', 'plass.json');
 
 if (!existsSync(path.join(shell, 'main.js'))) {
