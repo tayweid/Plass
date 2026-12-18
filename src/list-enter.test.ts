@@ -224,6 +224,39 @@ const depth = (state: EditorState) => state.selection.$from.depth;
 }
 
 {
+  // Enter at the start of an item that has text: the item goes down one
+  // level, as an empty one does. `caretAfter` gives an end; the start of
+  // the word is its length back.
+  const atStart = (d: PMNode, text: string) => EditorState.create({ doc: d, selection: TextSelection.create(d, caretAfter(d, text) - text.length) });
+  let s = press(atStart(doc.create(null, ul(li(p('a')), li(p('b')), li(p('c')))), 'b'));
+  check('start: a middle item leaves the list as a paragraph between the halves', outline(s.doc) === 'ul("a") "b" ul("c")' && depth(s) === 1 && s.selection.$from.parentOffset === 0, outline(s.doc));
+  s = press(s);
+  check('start: Enter again is a plain paragraph split', outline(s.doc) === 'ul("a") "" "b" ul("c")', outline(s.doc));
+  s = press(atStart(doc.create(null, ul(li(p('a')), li(p('b')))), 'a'));
+  check('start: the first item leads the list', outline(s.doc) === '"a" ul("b")' && depth(s) === 1, outline(s.doc));
+  s = press(atStart(doc.create(null, ul(li(p('a')), li(p('b')))), 'b'));
+  check('start: the last item follows the list', outline(s.doc) === 'ul("a") "b"' && depth(s) === 1, outline(s.doc));
+  s = press(atStart(doc.create(null, ul(li(p('a')))), 'a'));
+  check('start: an only item is a paragraph', outline(s.doc) === '"a"' && depth(s) === 1, outline(s.doc));
+  s = press(atStart(doc.create(null, ul(li(p('a'), ul(li(p('x')), li(p('y')))), li(p('b')))), 'a'));
+  check('start: the sub-items join the second half', outline(s.doc) === '"a" ul("x","y","b")' && depth(s) === 1, outline(s.doc));
+  s = press(atStart(doc.create(null, ol(li(p('a')), li(p('b'), p('more')), li(p('c')))), 'b'));
+  check('start: a continuation paragraph follows its item out', outline(s.doc) === 'ol("a") "b" "more" ol("c")' && depth(s) === 1, outline(s.doc));
+  // A nested item becomes an item of the list above, then leaves that.
+  s = press(atStart(doc.create(null, ul(li(p('a'), ul(li(p('x')), li(p('y')), li(p('z')))), li(p('b')))), 'y'));
+  check('start: a nested item becomes an outer item, the items after it its own', outline(s.doc) === 'ul("a"+ul("x"),"y"+ul("z"),"b")' && depth(s) === 3 && s.selection.$from.parentOffset === 0, outline(s.doc));
+  s = press(s);
+  check('start: Enter again takes it out of the list', outline(s.doc) === 'ul("a"+ul("x")) "y" ul("z","b")' && depth(s) === 1, outline(s.doc));
+  s = press(atStart(doc.create(null, blockquote.create(null, [ul(li(p('a')), li(p('b')))])), 'b'));
+  check('start: in a quote the item stays in the quote', outline(s.doc) === 'bq(ul("a") "b")' && depth(s) === 2, outline(s.doc));
+  // Elsewhere in the text, and at the start of a continuation paragraph, the stock split.
+  s = press(at(doc.create(null, ul(li(p('ab')))), 'ab'));
+  check('start: Enter at the end still opens an item', outline(s.doc) === 'ul("ab","")', outline(s.doc));
+  s = press(atStart(doc.create(null, ul(li(p('a'), p('more')))), 'more'));
+  check('start: a continuation paragraph is split, not lifted', depth(s) === 3 && s.doc.childCount === 1, outline(s.doc));
+}
+
+{
   // A quote or a solution block: Enter on an empty line takes the line out
   // of the block in one press, cutting the block in two around it.
   const sol = (...blocks: PMNode[]) => blockquote.create({ kind: 'solution' }, blocks);

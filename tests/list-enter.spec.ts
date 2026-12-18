@@ -70,6 +70,23 @@ test('Enter twice in the middle of a flat list cuts it in half (unchanged)', asy
   });
 });
 
+test('Enter at the start of an item with text takes the item out of the list; Enter inside the text still splits it', async ({ page }) => {
+  await listWithCaretAfterA(page, false);
+  // The start of "b": past a's paragraph and item closes, b's item and paragraph opens.
+  await page.evaluate(() => {
+    const { state } = window.view;
+    const TS = state.selection.constructor as typeof import('prosemirror-state').TextSelection;
+    window.view.dispatch(state.tr.setSelection(TS.create(state.doc, 8)));
+  });
+  await page.keyboard.type('be');
+  await page.keyboard.press('Enter');
+  expect(await outline(page)).toEqual({ kinds: ['bullet_list[a,be,b]'], depth: 3, inEmptyParagraph: false });
+  await page.keyboard.press('Enter');
+  expect(await outline(page)).toEqual({ kinds: ['bullet_list[a,be]', 'paragraph'], depth: 1, inEmptyParagraph: false });
+  expect(await page.evaluate(() => window.view.state.doc.child(1).textContent)).toBe('b');
+  expect(await page.evaluate(() => window.view.state.selection.$from.parentOffset)).toBe(0);
+});
+
 test('Enter on an empty line of a solution block cuts the block in two; Backspace clears the line, and joins the halves from the lower one', async ({ page }) => {
   await page.goto('/?new=1');
   await page.evaluate(() => {
